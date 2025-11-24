@@ -492,6 +492,14 @@
                     <span class="slider"></span>
                 </label>
             </div>
+
+            <div class="toggle-container">
+                <label for="transcriptionToggle">Trascrizione audio</label>
+                <label class="switch">
+                    <input type="checkbox" id="transcriptionToggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
         </div>
 
         <!-- Audio Player -->
@@ -607,6 +615,8 @@
             saveIntervalId: null,
             audioChunks: [],
             mediaRecorder: null,
+            micStream: null,
+            permissionGranted: false,
 
             // Config
             config: {
@@ -634,6 +644,7 @@
             shortBreakDuration: document.getElementById('shortBreakDuration'),
             longBreakDuration: document.getElementById('longBreakDuration'),
             soundToggle: document.getElementById('soundToggle'),
+            transcriptionToggle: document.getElementById('transcriptionToggle'),
 
             audioPlayer: document.getElementById('audioPlayer'),
             silentAudio: document.getElementById('silentAudio'),
@@ -885,56 +896,85 @@
             if (!SpeechRecognition) {
                 console.error('Web Speech API non supportata');
                 setTranscriptionStatus(false);
+                elements.transcriptionToggle.checked = false;
                 return;
             }
 
-            state.recognition = new SpeechRecognition();
-            state.recognition.continuous = true;
-            state.recognition.interimResults = true;
+            if (!state.recognition) {
+                state.recognition = new SpeechRecognition();
+                state.recognition.continuous = true;
+                state.recognition.interimResults = true;
 
-            const lang = state.config.language === 'auto' ? 'it-IT' : state.config.language;
-            state.recognition.lang = lang;
+                const lang = state.config.language === 'auto' ? 'it-IT' : state.config.language;
+                state.recognition.lang = lang;
 
-            state.recognition.onstart = () => {
-                console.log('Trascrizione avviata (Web Speech API)');
-                state.transcriptionActive = true;
-                setTranscriptionStatus(true);
-            };
+                state.recognition.onstart = () => {
+                    console.log('Trascrizione avviata (Web Speech API)');
+                    state.transcriptionActive = true;
+                    state.permissionGranted = true;
+                    setTranscriptionStatus(true);
+                };
 
-            state.recognition.onresult = (event) => {
-                let finalTranscript = '';
+                state.recognition.onresult = (event) => {
+                    let finalTranscript = '';
 
-                for (let i = event.resultIndex; i < event.results.length; i++) {
-                    if (event.results[i].isFinal) {
-                        finalTranscript += event.results[i][0].transcript + ' ';
-                    }
-                }
-
-                if (finalTranscript) {
-                    state.transcriptionBuffer += finalTranscript;
-                }
-            };
-
-            state.recognition.onerror = (event) => {
-                console.error('Errore trascrizione:', event.error);
-                if (event.error === 'not-allowed') {
-                    setTranscriptionStatus(false);
-                } else {
-                    setTimeout(() => {
-                        if (state.config.transcriptionService === 'webspeech') {
-                            state.recognition.start();
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        if (event.results[i].isFinal) {
+                            finalTranscript += event.results[i][0].transcript + ' ';
                         }
-                    }, 1000);
-                }
-            };
+                    }
 
-            state.recognition.onend = () => {
-                if (state.transcriptionActive && state.config.transcriptionService === 'webspeech') {
-                    setTimeout(() => state.recognition.start(), 100);
-                }
-            };
+                    if (finalTranscript) {
+                        state.transcriptionBuffer += finalTranscript;
+                    }
+                };
 
-            state.recognition.start();
+                state.recognition.onerror = (event) => {
+                    console.error('Errore trascrizione:', event.error);
+                    if (event.error === 'not-allowed') {
+                        state.permissionGranted = false;
+                        state.transcriptionActive = false;
+                        setTranscriptionStatus(false);
+                        elements.transcriptionToggle.checked = false;
+                    } else if (event.error !== 'aborted') {
+                        // Riavvia solo se il toggle è ancora attivo e non è un abort intenzionale
+                        if (elements.transcriptionToggle.checked && state.transcriptionActive) {
+                            setTimeout(() => {
+                                if (state.config.transcriptionService === 'webspeech' && state.recognition) {
+                                    try {
+                                        state.recognition.start();
+                                    } catch (err) {
+                                        console.warn('Impossibile riavviare trascrizione:', err);
+                                    }
+                                }
+                            }, 1000);
+                        }
+                    }
+                };
+
+                state.recognition.onend = () => {
+                    // Riavvia solo se il toggle è ancora attivo
+                    if (state.transcriptionActive &&
+                        elements.transcriptionToggle.checked &&
+                        state.config.transcriptionService === 'webspeech') {
+                        setTimeout(() => {
+                            try {
+                                state.recognition.start();
+                            } catch (err) {
+                                console.warn('Impossibile riavviare trascrizione:', err);
+                            }
+                        }, 100);
+                    }
+                };
+            }
+
+            try {
+                state.recognition.start();
+            } catch (err) {
+                console.error('Errore avvio trascrizione:', err);
+                setTranscriptionStatus(false);
+                elements.transcriptionToggle.checked = false;
+            }
         }
 
         // ============================================
@@ -944,12 +984,18 @@
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 console.error('MediaDevices API non supportata');
                 setTranscriptionStatus(false);
+                elements.transcriptionToggle.checked = false;
                 return;
             }
 
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                state.mediaRecorder = new MediaRecorder(stream);
+                // Riutilizza lo stream se già esistente
+                if (!state.micStream) {
+                    state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    state.permissionGranted = true;
+                }
+
+                state.mediaRecorder = new MediaRecorder(state.micStream);
 
                 state.mediaRecorder.ondataavailable = (event) => {
                     if (event.data.size > 0) {
@@ -963,10 +1009,13 @@
 
                     await sendToWhisperAPI(audioBlob);
 
-                    if (state.transcriptionActive && state.config.transcriptionService === 'whisper') {
+                    // Continua solo se il toggle è ancora attivo
+                    if (state.transcriptionActive &&
+                        elements.transcriptionToggle.checked &&
+                        state.config.transcriptionService === 'whisper') {
                         state.mediaRecorder.start();
                         setTimeout(() => {
-                            if (state.mediaRecorder.state === 'recording') {
+                            if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
                                 state.mediaRecorder.stop();
                             }
                         }, 30000);
@@ -978,7 +1027,7 @@
 
                 state.mediaRecorder.start();
                 setTimeout(() => {
-                    if (state.mediaRecorder.state === 'recording') {
+                    if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
                         state.mediaRecorder.stop();
                     }
                 }, 30000);
@@ -986,7 +1035,9 @@
                 console.log('Trascrizione avviata (Whisper API)');
             } catch (err) {
                 console.error('Errore accesso microfono:', err);
+                state.permissionGranted = false;
                 setTranscriptionStatus(false);
+                elements.transcriptionToggle.checked = false;
             }
         }
 
@@ -1040,14 +1091,36 @@
             state.transcriptionActive = false;
 
             if (state.recognition) {
-                state.recognition.stop();
+                try {
+                    state.recognition.stop();
+                } catch (err) {
+                    console.warn('Errore stop recognition:', err);
+                }
             }
 
             if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
-                state.mediaRecorder.stop();
+                try {
+                    state.mediaRecorder.stop();
+                } catch (err) {
+                    console.warn('Errore stop mediaRecorder:', err);
+                }
+            }
+
+            // Ferma lo stream del microfono
+            if (state.micStream) {
+                state.micStream.getTracks().forEach(track => track.stop());
+                state.micStream = null;
             }
 
             setTranscriptionStatus(false);
+        }
+
+        function toggleTranscription() {
+            if (elements.transcriptionToggle.checked) {
+                startTranscription();
+            } else {
+                stopTranscription();
+            }
         }
 
         function setTranscriptionStatus(active) {
@@ -1142,8 +1215,13 @@
 
             loadPlaylist(urls);
 
-            stopTranscription();
-            startTranscription();
+            // Riavvia trascrizione solo se era attiva
+            const wasActive = elements.transcriptionToggle.checked;
+            if (wasActive) {
+                stopTranscription();
+                startTranscription();
+            }
+
             startAutoSave();
 
             elements.configModal.classList.remove('active');
@@ -1187,6 +1265,9 @@
                 }
             });
 
+            // Transcription toggle
+            elements.transcriptionToggle.addEventListener('change', toggleTranscription);
+
             // Config modal
             elements.appTitle.addEventListener('dblclick', openConfigModal);
             elements.transcriptionService.addEventListener('change', updateApiKeyVisibility);
@@ -1216,10 +1297,10 @@
 
             await requestWakeLock();
             startSilentAudio();
-            startTranscription();
             startAutoSave();
 
             console.log('App inizializzata');
+            console.log('Attiva il toggle "Trascrizione audio" per iniziare la registrazione');
         }
 
         // Start app on load
