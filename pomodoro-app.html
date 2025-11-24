@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Focus</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0d0d0d;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #2a2a2a;
+            --accent: #00d9ff;
+            --accent-dim: #00a3cc;
+            --text-primary: #ffffff;
+            --text-secondary: #b0b0b0;
+            --text-dim: #606060;
+            --error: #ff4444;
+            --success: #00ff88;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.3s ease;
+        }
+
+        h1:hover {
+            color: var(--accent);
+        }
+
+        .container {
+            max-width: 600px;
+            width: 100%;
+        }
+
+        /* Timer Section */
+        .timer-section {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 3rem 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .phase-info {
+            text-align: center;
+            margin-bottom: 1rem;
+        }
+
+        .phase-name {
+            font-size: 1.2rem;
+            color: var(--accent);
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .pomodoro-count {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .timer-display {
+            text-align: center;
+            font-size: 6rem;
+            font-weight: 300;
+            font-variant-numeric: tabular-nums;
+            margin: 2rem 0;
+            letter-spacing: 0.1em;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.9; }
+        }
+
+        .timer-display.paused {
+            animation: none;
+            opacity: 0.7;
+        }
+
+        .timer-controls {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        button {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 2px solid transparent;
+            padding: 0.8rem 1.5rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        button:hover {
+            background: var(--accent);
+            color: var(--bg-primary);
+            transform: translateY(-2px);
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        button.primary:hover {
+            background: var(--accent-dim);
+        }
+
+        .timer-settings {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .setting-group label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        input[type="number"] {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--bg-tertiary);
+            padding: 0.6rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.8rem;
+            margin-top: 1rem;
+        }
+
+        .toggle-container label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--bg-tertiary);
+            transition: 0.4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: 0.4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        /* Audio Player */
+        .audio-player {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .audio-player h2 {
+            font-size: 1.2rem;
+            font-weight: 400;
+            margin-bottom: 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        .track-info {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            font-size: 1rem;
+            color: var(--accent);
+            min-height: 1.5rem;
+        }
+
+        .player-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .player-controls button {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .player-controls button.play-pause {
+            width: 60px;
+            height: 60px;
+            background: var(--accent);
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .volume-control label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            min-width: 60px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--bg-tertiary);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            border: none;
+        }
+
+        /* Status Indicator */
+        .status-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--error);
+            transition: background 0.3s ease;
+        }
+
+        .status-dot.active {
+            background: var(--success);
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.7); }
+            50% { opacity: 0.8; box-shadow: 0 0 0 4px rgba(0, 255, 136, 0); }
+        }
+
+        .last-save {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        /* Configuration Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 2rem;
+            font-weight: 400;
+        }
+
+        .config-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .config-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        select, input[type="text"], textarea {
+            width: 100%;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--bg-tertiary);
+            padding: 0.8rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.3s ease;
+        }
+
+        select:focus, input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .modal-actions button {
+            flex: 1;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .timer-display {
+                font-size: 4rem;
+            }
+
+            .timer-controls {
+                flex-wrap: wrap;
+            }
+
+            button {
+                font-size: 0.9rem;
+                padding: 0.6rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1 id="appTitle">POMODORO FOCUS</h1>
+    </header>
+
+    <div class="container">
+        <!-- Timer Section -->
+        <div class="timer-section">
+            <div class="phase-info">
+                <div class="phase-name" id="phaseName">Lavoro</div>
+                <div class="pomodoro-count" id="pomodoroCount">Pomodoro 1/4</div>
+            </div>
+
+            <div class="timer-display" id="timerDisplay">25:00</div>
+
+            <div class="timer-controls">
+                <button id="startBtn" class="primary">Start</button>
+                <button id="pauseBtn">Pausa</button>
+                <button id="resetBtn">Reset</button>
+                <button id="skipBtn">Skip</button>
+            </div>
+
+            <div class="timer-settings">
+                <div class="setting-group">
+                    <label for="workDuration">Lavoro (min)</label>
+                    <input type="number" id="workDuration" value="25" min="1" max="60">
+                </div>
+                <div class="setting-group">
+                    <label for="shortBreakDuration">Pausa (min)</label>
+                    <input type="number" id="shortBreakDuration" value="5" min="1" max="30">
+                </div>
+                <div class="setting-group">
+                    <label for="longBreakDuration">Pausa lunga (min)</label>
+                    <input type="number" id="longBreakDuration" value="15" min="1" max="60">
+                </div>
+            </div>
+
+            <div class="toggle-container">
+                <label for="soundToggle">Notifica sonora</label>
+                <label class="switch">
+                    <input type="checkbox" id="soundToggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Audio Player -->
+        <div class="audio-player">
+            <h2>Music Player</h2>
+            <div class="track-info" id="trackInfo">Nessuna traccia</div>
+
+            <div class="player-controls">
+                <button id="prevBtn">◀</button>
+                <button id="playPauseBtn" class="play-pause">▶</button>
+                <button id="nextBtn">▶</button>
+            </div>
+
+            <div class="volume-control">
+                <label for="volumeSlider">Volume</label>
+                <input type="range" id="volumeSlider" min="0" max="100" value="70">
+            </div>
+
+            <div class="toggle-container">
+                <label for="loopToggle">Loop traccia</label>
+                <label class="switch">
+                    <input type="checkbox" id="loopToggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Indicator -->
+    <div class="status-indicator">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="last-save" id="lastSaveTime"></div>
+    </div>
+
+    <!-- Configuration Modal -->
+    <div class="modal" id="configModal">
+        <div class="modal-content">
+            <h2>Configurazione</h2>
+
+            <div class="config-group">
+                <label for="transcriptionService">Servizio trascrizione</label>
+                <select id="transcriptionService">
+                    <option value="webspeech">Web Speech API</option>
+                    <option value="whisper">OpenAI Whisper</option>
+                </select>
+            </div>
+
+            <div class="config-group" id="apiKeyGroup">
+                <label for="openaiApiKey">API Key OpenAI</label>
+                <input type="text" id="openaiApiKey" placeholder="sk-...">
+            </div>
+
+            <div class="config-group">
+                <label for="filePrefix">Prefisso nome file</label>
+                <input type="text" id="filePrefix" value="transcript">
+            </div>
+
+            <div class="config-group">
+                <label for="saveInterval">Intervallo salvataggio (minuti)</label>
+                <input type="number" id="saveInterval" value="60" min="1" max="360">
+            </div>
+
+            <div class="config-group">
+                <label for="transcriptionLanguage">Lingua</label>
+                <select id="transcriptionLanguage">
+                    <option value="it-IT">Italiano</option>
+                    <option value="en-US">English</option>
+                    <option value="auto">Auto</option>
+                </select>
+            </div>
+
+            <div class="config-group">
+                <label for="playlistUrls">URL Playlist (uno per riga)</label>
+                <textarea id="playlistUrls" placeholder="https://example.com/audio1.mp3&#10;https://example.com/audio2.mp3"></textarea>
+            </div>
+
+            <div class="modal-actions">
+                <button id="saveConfigBtn" class="primary">Salva</button>
+                <button id="closeConfigBtn">Chiudi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden audio elements -->
+    <audio id="audioPlayer"></audio>
+    <audio id="silentAudio" loop>
+        <source src="data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA" type="audio/wav">
+    </audio>
+
+    <script>
+        // ============================================
+        // GLOBAL STATE
+        // ============================================
+        const state = {
+            // Timer
+            currentPhase: 'work', // 'work', 'shortBreak', 'longBreak'
+            pomodoroCount: 0,
+            timeRemaining: 25 * 60,
+            timerRunning: false,
+            timerInterval: null,
+
+            // Audio Player
+            playlist: [],
+            currentTrackIndex: 0,
+            isPlaying: false,
+
+            // Transcription
+            transcriptionBuffer: '',
+            recognition: null,
+            wakeLock: null,
+            transcriptionActive: false,
+            lastSaveTime: null,
+            saveIntervalId: null,
+            audioChunks: [],
+            mediaRecorder: null,
+
+            // Config
+            config: {
+                transcriptionService: 'webspeech',
+                openaiApiKey: '',
+                filePrefix: 'transcript',
+                saveInterval: 60,
+                language: 'it-IT',
+                playlist: []
+            }
+        };
+
+        // ============================================
+        // DOM ELEMENTS
+        // ============================================
+        const elements = {
+            timerDisplay: document.getElementById('timerDisplay'),
+            phaseName: document.getElementById('phaseName'),
+            pomodoroCount: document.getElementById('pomodoroCount'),
+            startBtn: document.getElementById('startBtn'),
+            pauseBtn: document.getElementById('pauseBtn'),
+            resetBtn: document.getElementById('resetBtn'),
+            skipBtn: document.getElementById('skipBtn'),
+            workDuration: document.getElementById('workDuration'),
+            shortBreakDuration: document.getElementById('shortBreakDuration'),
+            longBreakDuration: document.getElementById('longBreakDuration'),
+            soundToggle: document.getElementById('soundToggle'),
+
+            audioPlayer: document.getElementById('audioPlayer'),
+            silentAudio: document.getElementById('silentAudio'),
+            trackInfo: document.getElementById('trackInfo'),
+            playPauseBtn: document.getElementById('playPauseBtn'),
+            prevBtn: document.getElementById('prevBtn'),
+            nextBtn: document.getElementById('nextBtn'),
+            volumeSlider: document.getElementById('volumeSlider'),
+            loopToggle: document.getElementById('loopToggle'),
+
+            statusDot: document.getElementById('statusDot'),
+            lastSaveTime: document.getElementById('lastSaveTime'),
+
+            appTitle: document.getElementById('appTitle'),
+            configModal: document.getElementById('configModal'),
+            transcriptionService: document.getElementById('transcriptionService'),
+            openaiApiKey: document.getElementById('openaiApiKey'),
+            filePrefix: document.getElementById('filePrefix'),
+            saveInterval: document.getElementById('saveInterval'),
+            transcriptionLanguage: document.getElementById('transcriptionLanguage'),
+            playlistUrls: document.getElementById('playlistUrls'),
+            saveConfigBtn: document.getElementById('saveConfigBtn'),
+            closeConfigBtn: document.getElementById('closeConfigBtn'),
+            apiKeyGroup: document.getElementById('apiKeyGroup')
+        };
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function extractTrackName(url) {
+            const filename = url.split('/').pop().split('?')[0];
+            return filename.replace('.mp3', '').replace(/-/g, ' ');
+        }
+
+        function getCurrentTimestamp() {
+            const now = new Date();
+            return now.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function getFormattedDateTime() {
+            const now = new Date();
+            const date = now.toISOString().split('T')[0];
+            const time = now.toTimeString().split(' ')[0].substring(0, 5).replace(':', '-');
+            return { date, time };
+        }
+
+        // ============================================
+        // NOTIFICATION SOUND (Web Audio API)
+        // ============================================
+        function playNotificationSound() {
+            if (!elements.soundToggle.checked) return;
+
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.5);
+        }
+
+        // ============================================
+        // POMODORO TIMER
+        // ============================================
+        function updateTimerDisplay() {
+            elements.timerDisplay.textContent = formatTime(state.timeRemaining);
+
+            const phaseNames = {
+                work: 'Lavoro',
+                shortBreak: 'Pausa Breve',
+                longBreak: 'Pausa Lunga'
+            };
+            elements.phaseName.textContent = phaseNames[state.currentPhase];
+            elements.pomodoroCount.textContent = `Pomodoro ${state.pomodoroCount % 4 || 4}/4`;
+        }
+
+        function startTimer() {
+            if (state.timerRunning) return;
+
+            state.timerRunning = true;
+            elements.timerDisplay.classList.remove('paused');
+
+            state.timerInterval = setInterval(() => {
+                state.timeRemaining--;
+                updateTimerDisplay();
+
+                if (state.timeRemaining <= 0) {
+                    clearInterval(state.timerInterval);
+                    onPhaseComplete();
+                }
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            state.timerRunning = false;
+            clearInterval(state.timerInterval);
+            elements.timerDisplay.classList.add('paused');
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            const durations = {
+                work: parseInt(elements.workDuration.value) * 60,
+                shortBreak: parseInt(elements.shortBreakDuration.value) * 60,
+                longBreak: parseInt(elements.longBreakDuration.value) * 60
+            };
+            state.timeRemaining = durations[state.currentPhase];
+            updateTimerDisplay();
+        }
+
+        function skipPhase() {
+            pauseTimer();
+            onPhaseComplete();
+        }
+
+        function onPhaseComplete() {
+            playNotificationSound();
+
+            if (state.currentPhase === 'work') {
+                state.pomodoroCount++;
+
+                if (state.pomodoroCount % 4 === 0) {
+                    state.currentPhase = 'longBreak';
+                    state.timeRemaining = parseInt(elements.longBreakDuration.value) * 60;
+                } else {
+                    state.currentPhase = 'shortBreak';
+                    state.timeRemaining = parseInt(elements.shortBreakDuration.value) * 60;
+                }
+            } else {
+                state.currentPhase = 'work';
+                state.timeRemaining = parseInt(elements.workDuration.value) * 60;
+
+                if (state.pomodoroCount % 4 === 0 && state.pomodoroCount > 0) {
+                    state.pomodoroCount = 0;
+                }
+            }
+
+            updateTimerDisplay();
+            startTimer();
+        }
+
+        // ============================================
+        // AUDIO PLAYER
+        // ============================================
+        function loadPlaylist(urls) {
+            state.playlist = urls.filter(url => url.trim() !== '');
+            if (state.playlist.length > 0) {
+                loadTrack(0);
+            } else {
+                elements.trackInfo.textContent = 'Nessuna traccia';
+            }
+        }
+
+        function loadTrack(index) {
+            if (state.playlist.length === 0) return;
+
+            state.currentTrackIndex = index;
+            const url = state.playlist[index];
+            elements.audioPlayer.src = url;
+            elements.trackInfo.textContent = extractTrackName(url);
+        }
+
+        function togglePlayPause() {
+            if (state.playlist.length === 0) return;
+
+            if (state.isPlaying) {
+                elements.audioPlayer.pause();
+                elements.playPauseBtn.textContent = '▶';
+                state.isPlaying = false;
+                startSilentAudio();
+            } else {
+                elements.audioPlayer.play();
+                elements.playPauseBtn.textContent = '⏸';
+                state.isPlaying = true;
+                stopSilentAudio();
+            }
+        }
+
+        function playPrevious() {
+            if (state.playlist.length === 0) return;
+            const newIndex = (state.currentTrackIndex - 1 + state.playlist.length) % state.playlist.length;
+            loadTrack(newIndex);
+            if (state.isPlaying) {
+                elements.audioPlayer.play();
+            }
+        }
+
+        function playNext() {
+            if (state.playlist.length === 0) return;
+            const newIndex = (state.currentTrackIndex + 1) % state.playlist.length;
+            loadTrack(newIndex);
+            if (state.isPlaying) {
+                elements.audioPlayer.play();
+            }
+        }
+
+        function updateVolume() {
+            elements.audioPlayer.volume = elements.volumeSlider.value / 100;
+        }
+
+        function toggleLoop() {
+            elements.audioPlayer.loop = elements.loopToggle.checked;
+        }
+
+        // ============================================
+        // WAKE LOCK & SILENT AUDIO
+        // ============================================
+        async function requestWakeLock() {
+            if ('wakeLock' in navigator) {
+                try {
+                    state.wakeLock = await navigator.wakeLock.request('screen');
+                    console.log('Wake Lock attivato');
+                } catch (err) {
+                    console.warn('Wake Lock non disponibile:', err);
+                }
+            }
+        }
+
+        function startSilentAudio() {
+            if (!state.isPlaying) {
+                elements.silentAudio.play().catch(err => console.warn('Silent audio error:', err));
+            }
+        }
+
+        function stopSilentAudio() {
+            elements.silentAudio.pause();
+        }
+
+        // ============================================
+        // TRANSCRIPTION - WEB SPEECH API
+        // ============================================
+        function initWebSpeechAPI() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!SpeechRecognition) {
+                console.error('Web Speech API non supportata');
+                setTranscriptionStatus(false);
+                return;
+            }
+
+            state.recognition = new SpeechRecognition();
+            state.recognition.continuous = true;
+            state.recognition.interimResults = true;
+
+            const lang = state.config.language === 'auto' ? 'it-IT' : state.config.language;
+            state.recognition.lang = lang;
+
+            state.recognition.onstart = () => {
+                console.log('Trascrizione avviata (Web Speech API)');
+                state.transcriptionActive = true;
+                setTranscriptionStatus(true);
+            };
+
+            state.recognition.onresult = (event) => {
+                let finalTranscript = '';
+
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) {
+                        finalTranscript += event.results[i][0].transcript + ' ';
+                    }
+                }
+
+                if (finalTranscript) {
+                    state.transcriptionBuffer += finalTranscript;
+                }
+            };
+
+            state.recognition.onerror = (event) => {
+                console.error('Errore trascrizione:', event.error);
+                if (event.error === 'not-allowed') {
+                    setTranscriptionStatus(false);
+                } else {
+                    setTimeout(() => {
+                        if (state.config.transcriptionService === 'webspeech') {
+                            state.recognition.start();
+                        }
+                    }, 1000);
+                }
+            };
+
+            state.recognition.onend = () => {
+                if (state.transcriptionActive && state.config.transcriptionService === 'webspeech') {
+                    setTimeout(() => state.recognition.start(), 100);
+                }
+            };
+
+            state.recognition.start();
+        }
+
+        // ============================================
+        // TRANSCRIPTION - WHISPER API
+        // ============================================
+        async function initWhisperAPI() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                console.error('MediaDevices API non supportata');
+                setTranscriptionStatus(false);
+                return;
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                state.mediaRecorder = new MediaRecorder(stream);
+
+                state.mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        state.audioChunks.push(event.data);
+                    }
+                };
+
+                state.mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(state.audioChunks, { type: 'audio/webm' });
+                    state.audioChunks = [];
+
+                    await sendToWhisperAPI(audioBlob);
+
+                    if (state.transcriptionActive && state.config.transcriptionService === 'whisper') {
+                        state.mediaRecorder.start();
+                        setTimeout(() => {
+                            if (state.mediaRecorder.state === 'recording') {
+                                state.mediaRecorder.stop();
+                            }
+                        }, 30000);
+                    }
+                };
+
+                state.transcriptionActive = true;
+                setTranscriptionStatus(true);
+
+                state.mediaRecorder.start();
+                setTimeout(() => {
+                    if (state.mediaRecorder.state === 'recording') {
+                        state.mediaRecorder.stop();
+                    }
+                }, 30000);
+
+                console.log('Trascrizione avviata (Whisper API)');
+            } catch (err) {
+                console.error('Errore accesso microfono:', err);
+                setTranscriptionStatus(false);
+            }
+        }
+
+        async function sendToWhisperAPI(audioBlob) {
+            if (!state.config.openaiApiKey) {
+                console.error('API Key OpenAI mancante');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', audioBlob, 'audio.webm');
+            formData.append('model', 'whisper-1');
+
+            if (state.config.language !== 'auto') {
+                const langCode = state.config.language === 'it-IT' ? 'it' : 'en';
+                formData.append('language', langCode);
+            }
+
+            try {
+                const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${state.config.openaiApiKey}`
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    state.transcriptionBuffer += data.text + ' ';
+                } else {
+                    console.error('Errore Whisper API:', response.status);
+                }
+            } catch (err) {
+                console.error('Errore chiamata Whisper API:', err);
+            }
+        }
+
+        // ============================================
+        // TRANSCRIPTION - COMMON
+        // ============================================
+        function startTranscription() {
+            if (state.config.transcriptionService === 'webspeech') {
+                initWebSpeechAPI();
+            } else {
+                initWhisperAPI();
+            }
+        }
+
+        function stopTranscription() {
+            state.transcriptionActive = false;
+
+            if (state.recognition) {
+                state.recognition.stop();
+            }
+
+            if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+                state.mediaRecorder.stop();
+            }
+
+            setTranscriptionStatus(false);
+        }
+
+        function setTranscriptionStatus(active) {
+            if (active) {
+                elements.statusDot.classList.add('active');
+            } else {
+                elements.statusDot.classList.remove('active');
+            }
+        }
+
+        // ============================================
+        // AUTO-SAVE TRANSCRIPTION
+        // ============================================
+        function downloadTranscription() {
+            if (!state.transcriptionBuffer.trim()) {
+                console.log('Buffer vuoto, niente da salvare');
+                return;
+            }
+
+            const { date, time } = getFormattedDateTime();
+            const filename = `${state.config.filePrefix}_${date}_${time}.txt`;
+
+            const blob = new Blob([state.transcriptionBuffer], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            state.transcriptionBuffer = '';
+            state.lastSaveTime = getCurrentTimestamp();
+            elements.lastSaveTime.textContent = `Salvato: ${state.lastSaveTime}`;
+
+            console.log('Trascrizione salvata:', filename);
+        }
+
+        function startAutoSave() {
+            if (state.saveIntervalId) {
+                clearInterval(state.saveIntervalId);
+            }
+
+            const intervalMs = state.config.saveInterval * 60 * 1000;
+            state.saveIntervalId = setInterval(downloadTranscription, intervalMs);
+
+            console.log(`Auto-save attivo ogni ${state.config.saveInterval} minuti`);
+        }
+
+        // ============================================
+        // CONFIGURATION
+        // ============================================
+        function loadConfig() {
+            const saved = localStorage.getItem('pomodoroConfig');
+            if (saved) {
+                try {
+                    const config = JSON.parse(saved);
+                    state.config = { ...state.config, ...config };
+
+                    elements.transcriptionService.value = state.config.transcriptionService;
+                    elements.openaiApiKey.value = state.config.openaiApiKey;
+                    elements.filePrefix.value = state.config.filePrefix;
+                    elements.saveInterval.value = state.config.saveInterval;
+                    elements.transcriptionLanguage.value = state.config.language;
+
+                    if (state.config.playlist && state.config.playlist.length > 0) {
+                        elements.playlistUrls.value = state.config.playlist.join('\n');
+                        loadPlaylist(state.config.playlist);
+                    }
+
+                    updateApiKeyVisibility();
+                } catch (err) {
+                    console.error('Errore caricamento config:', err);
+                }
+            }
+        }
+
+        function saveConfig() {
+            state.config.transcriptionService = elements.transcriptionService.value;
+            state.config.openaiApiKey = elements.openaiApiKey.value;
+            state.config.filePrefix = elements.filePrefix.value;
+            state.config.saveInterval = parseInt(elements.saveInterval.value);
+            state.config.language = elements.transcriptionLanguage.value;
+
+            const urls = elements.playlistUrls.value.split('\n').filter(url => url.trim() !== '');
+            state.config.playlist = urls;
+
+            localStorage.setItem('pomodoroConfig', JSON.stringify(state.config));
+
+            loadPlaylist(urls);
+
+            stopTranscription();
+            startTranscription();
+            startAutoSave();
+
+            elements.configModal.classList.remove('active');
+        }
+
+        function updateApiKeyVisibility() {
+            if (elements.transcriptionService.value === 'whisper') {
+                elements.apiKeyGroup.style.display = 'block';
+            } else {
+                elements.apiKeyGroup.style.display = 'none';
+            }
+        }
+
+        function openConfigModal() {
+            const password = prompt('Inserisci la password:');
+            if (password === '1234') {
+                elements.configModal.classList.add('active');
+            }
+        }
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+        function initEventListeners() {
+            // Timer controls
+            elements.startBtn.addEventListener('click', startTimer);
+            elements.pauseBtn.addEventListener('click', pauseTimer);
+            elements.resetBtn.addEventListener('click', resetTimer);
+            elements.skipBtn.addEventListener('click', skipPhase);
+
+            // Audio player
+            elements.playPauseBtn.addEventListener('click', togglePlayPause);
+            elements.prevBtn.addEventListener('click', playPrevious);
+            elements.nextBtn.addEventListener('click', playNext);
+            elements.volumeSlider.addEventListener('input', updateVolume);
+            elements.loopToggle.addEventListener('change', toggleLoop);
+
+            elements.audioPlayer.addEventListener('ended', () => {
+                if (!elements.audioPlayer.loop) {
+                    playNext();
+                }
+            });
+
+            // Config modal
+            elements.appTitle.addEventListener('dblclick', openConfigModal);
+            elements.transcriptionService.addEventListener('change', updateApiKeyVisibility);
+            elements.saveConfigBtn.addEventListener('click', saveConfig);
+            elements.closeConfigBtn.addEventListener('click', () => {
+                elements.configModal.classList.remove('active');
+            });
+
+            // Close modal on background click
+            elements.configModal.addEventListener('click', (e) => {
+                if (e.target === elements.configModal) {
+                    elements.configModal.classList.remove('active');
+                }
+            });
+        }
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        async function init() {
+            console.log('Inizializzazione app...');
+
+            loadConfig();
+            updateTimerDisplay();
+            updateVolume();
+            initEventListeners();
+
+            await requestWakeLock();
+            startSilentAudio();
+            startTranscription();
+            startAutoSave();
+
+            console.log('App inizializzata');
+        }
+
+        // Start app on load
+        window.addEventListener('load', init);
+
+        // Handle visibility change
+        document.addEventListener('visibilitychange', async () => {
+            if (!document.hidden && state.wakeLock === null) {
+                await requestWakeLock();
+            }
+        });
+    </script>
+</body>
+</html>
